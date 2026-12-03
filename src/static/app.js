@@ -4,6 +4,31 @@ document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
 
+  async function unregisterParticipant(activity, email, button, status) {
+    button.disabled = true;
+    status.textContent = "";
+
+    try {
+      const response = await fetch(
+        `/activities/${encodeURIComponent(activity)}/signup?email=${encodeURIComponent(email)}`,
+        { method: "DELETE" }
+      );
+      const result = await response.json();
+
+      if (!response.ok) {
+        status.textContent = result.detail || "Failed to unregister participant.";
+        return;
+      }
+
+      await fetchActivities();
+    } catch (error) {
+      status.textContent = "Failed to unregister participant. Please try again.";
+      console.error("Error unregistering participant:", error);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   // Function to fetch activities from API
   async function fetchActivities() {
     try {
@@ -11,7 +36,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const activities = await response.json();
 
       // Clear loading message
+      const selectedActivity = activitySelect.value;
       activitiesList.innerHTML = "";
+      activitySelect.querySelectorAll('option:not([value=""])').forEach((option) => option.remove());
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -25,7 +52,39 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>${details.description}</p>
           <p><strong>Schedule:</strong> ${details.schedule}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
+          <div class="participants">
+            <h5>Participants</h5>
+          </div>
         `;
+
+        const participants = activityCard.querySelector(".participants");
+        if (details.participants.length > 0) {
+          const list = document.createElement("ul");
+          const status = document.createElement("p");
+          status.className = "participant-status";
+          status.setAttribute("role", "alert");
+          details.participants.forEach((email) => {
+            const item = document.createElement("li");
+            const label = document.createElement("span");
+            label.textContent = email;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "remove-participant";
+            button.setAttribute("aria-label", `Unregister ${email} from ${name}`);
+            button.title = "Unregister participant";
+            button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"/></svg>';
+            button.addEventListener("click", () => unregisterParticipant(name, email, button, status));
+            item.appendChild(label);
+            item.appendChild(button);
+            list.appendChild(item);
+          });
+          participants.appendChild(list);
+          participants.appendChild(status);
+        } else {
+          const emptyMessage = document.createElement("p");
+          emptyMessage.textContent = "No participants yet.";
+          participants.appendChild(emptyMessage);
+        }
 
         activitiesList.appendChild(activityCard);
 
@@ -35,6 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
         option.textContent = name;
         activitySelect.appendChild(option);
       });
+      activitySelect.value = selectedActivity;
     } catch (error) {
       activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
       console.error("Error fetching activities:", error);
@@ -73,6 +133,10 @@ document.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => {
         messageDiv.classList.add("hidden");
       }, 5000);
+
+      if (response.ok) {
+        await fetchActivities();
+      }
     } catch (error) {
       messageDiv.textContent = "Failed to sign up. Please try again.";
       messageDiv.className = "error";
