@@ -35,10 +35,10 @@ With Node.js 18 or newer, run from the repository root:
 node --test tests/participants.test.cjs
 ```
 
-Run the API tests from the repository root with:
+Run the backend API tests from the repository root with:
 
 ```
-python -m unittest discover -s tests -p test_unregister.py
+python -m pytest tests
 ```
 
 ## API Endpoints
